@@ -6,6 +6,62 @@ A small wallet service written in Go. It supports creating accounts, depositing 
 - **Database:** SQLite, through [`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite) (pure Go, so no C compiler is needed)
 - **Money:** always an integer number of **paise** (`int64`). ₹10.50 is `1050`. Floating-point numbers are never used for money.
 
+## Try it live
+
+The API is deployed at **https://wallet-api-v6a0.onrender.com**.
+
+It runs on Render's free tier, which has three consequences:
+
+- After 15 minutes without traffic the service sleeps, so the **first request can take 30–60 seconds**. Later requests are fast.
+- Data **resets** whenever the service restarts or is redeployed.
+- The database is shared by everyone testing it. **Use the account ids returned by `POST /accounts`** in the later commands; they may not be 1 and 2.
+
+There is no authentication. Use demo values only.
+
+**bash (macOS, Linux, Git Bash):**
+
+```bash
+URL=https://wallet-api-v6a0.onrender.com
+
+# Create two accounts (note the "id" in each response)
+curl -X POST $URL/accounts
+curl -X POST $URL/accounts
+
+# Deposit ₹100.00 into the first account (replace 1 with your first id)
+curl -X POST $URL/accounts/1/deposits -H "Content-Type: application/json" -d '{"amount": 10000}'
+
+# Transfer ₹25.00 from the first account to the second: 201 Created
+curl -X POST $URL/transfers -H "Content-Type: application/json" -d '{"from_account_id": 1, "to_account_id": 2, "amount": 2500}'
+
+# Transfer more than the second account has: 422 INSUFFICIENT_FUNDS
+curl -X POST $URL/transfers -H "Content-Type: application/json" -d '{"from_account_id": 2, "to_account_id": 1, "amount": 999999}'
+
+# Balances are unchanged by the rejected transfer: 7500 and 2500
+curl $URL/accounts/1
+curl $URL/accounts/2
+```
+
+**Windows PowerShell:**
+
+```powershell
+$URL = "https://wallet-api-v6a0.onrender.com"
+
+$a = Invoke-RestMethod -Method Post "$URL/accounts"
+$b = Invoke-RestMethod -Method Post "$URL/accounts"
+
+Invoke-RestMethod -Method Post "$URL/accounts/$($a.id)/deposits" -ContentType "application/json" -Body '{"amount": 10000}'
+
+Invoke-RestMethod -Method Post "$URL/transfers" -ContentType "application/json" -Body "{`"from_account_id`": $($a.id), `"to_account_id`": $($b.id), `"amount`": 2500}" | ConvertTo-Json -Depth 3
+
+# Insufficient funds: prints 422 and the error body
+try { Invoke-RestMethod -Method Post "$URL/transfers" -ContentType "application/json" -Body "{`"from_account_id`": $($b.id), `"to_account_id`": $($a.id), `"amount`": 999999}" } catch { "$($_.Exception.Response.StatusCode.value__) $($_.ErrorDetails.Message)" }
+
+Invoke-RestMethod "$URL/accounts/$($a.id)"
+Invoke-RestMethod "$URL/accounts/$($b.id)"
+```
+
+The automated tests cannot run against the live URL. To run them, clone the repository and follow [Test](#test) below.
+
 ## Requirements
 
 - Go **1.26 or newer** (`go version` to check). Download it from https://go.dev/dl/.
