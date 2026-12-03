@@ -1,0 +1,5 @@
+wallet.exe
+wallet
+*.db
+*.db-wal
+*.db-shm
